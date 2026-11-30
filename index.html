@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#100d0c">
+  <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#100d0c"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Red Line Panel"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="assets/app-icon-192.png"><link rel="apple-touch-icon" href="assets/app-icon-192.png">
   <title>Red Line Ajans | Özel Yönetim Paneli</title><link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -33,6 +33,7 @@
       <section class="content"><div id="notice" class="notice hidden" role="status"></div><div id="page"></div></section>
     </main>
   </div>
-  <script type="module" src="app.js"></script>
+  <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}))}</script><script type="module" src="app.js"></script>
 </body>
 </html>
+

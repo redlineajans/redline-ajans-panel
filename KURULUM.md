@@ -128,3 +128,8 @@ Var olan Supabase projesi kullanılıyorsa SQL Editor'de, daha önce çalıştı
 ## Bu sürümün sınırı
 
 Bu sürüm; kullanıcı adıyla giriş, ilk girişte parola değiştirme, rol bazlı ekranlar, platform listesi, dosya raporu arşivi, çalışan ödeme tablosu, otomatik gider kaydı, finans kaydı, haftalık performans girişi, haftalık referans kayıtları, sunucu PK takibi ve sunum durumu bildirimi, danışman uygulama ataması ve hesap kapatma akışlarını içerir. Eski yayıncı verileri veritabanında korunur ancak panelde ayrı bir Yayıncılar bölümü gösterilmez. Rol bazlı erişim veritabanında da uygulanır.
+
+## Paneli telefona uygulama olarak yükleme
+
+Panel ana dizinine index.html, manifest.webmanifest, service-worker.js ve ssets klasöründeki iki pp-icon görseli birlikte yüklenmelidir. GitHub Pages HTTPS adresinde açıldıktan sonra Android Chrome menüsünden **Yükle ve kısayol oluştur > Yükle** seçilebilir. Bu paket uygulama görünümünde açılır; kullanıcı girişi ve Supabase erişim kuralları aynen geçerlidir. Çevrimdışı kullanım yalnızca panelin açılış dosyalarını kapsar; kayıt ve rapor verileri için internet bağlantısı gerekir.
+
