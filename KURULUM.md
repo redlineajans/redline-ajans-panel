@@ -133,3 +133,11 @@ Bu sürüm; kullanıcı adıyla giriş, ilk girişte parola değiştirme, rol ba
 
 Panel ana dizinine index.html, manifest.webmanifest, service-worker.js ve ssets klasöründeki iki pp-icon görseli birlikte yüklenmelidir. GitHub Pages HTTPS adresinde açıldıktan sonra Android Chrome menüsünden **Yükle ve kısayol oluştur > Yükle** seçilebilir. Bu paket uygulama görünümünde açılır; kullanıcı girişi ve Supabase erişim kuralları aynen geçerlidir. Çevrimdışı kullanım yalnızca panelin açılış dosyalarını kapsar; kayıt ve rapor verileri için internet bağlantısı gerekir.
 
+
+
+## Yönetici: kullanıcı hesabını silme
+
+Kullanıcı Yönetimi'nde her yönetici olmayan hesap için **Sil** seçeneği bulunur. Silme kalıcıdır; kullanıcının giriş hesabı ve profil bağlantısı kaldırılır. Raporlar, ödemeler, referanslar, PK ve oda takip geçmişi korunur; geçmiş kayıtlardaki kullanıcı bağlantısı boş bırakılır. İşlem yalnızca yönetici tarafından başlatılabilir ve yönetici hesapları silinemez.
+
+Mevcut Supabase projesinde önce supabase/migrations/2026-12-01-admin-delete-user-preserve-records.sql dosyasını SQL Editor'de bir kez çalıştır. Ardından supabase/functions/manage-users/index.ts dosyasını mevcut manage-users Edge Function'ına yükleyip yeniden dağıt ve panel dosyalarını GitHub deposunun ana dizinine yükle.
+

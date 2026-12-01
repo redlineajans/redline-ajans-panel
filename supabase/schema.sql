@@ -62,7 +62,7 @@ create table if not exists public.platform_reports (
   storage_path text not null unique,
   content_type text not null,
   file_size bigint not null check (file_size > 0),
-  uploaded_by uuid not null references public.profiles(id) on delete restrict,
+  uploaded_by uuid references public.profiles(id) on delete set null,
   created_at timestamptz not null default now(),
   check (period_end >= period_start)
 );
@@ -373,7 +373,7 @@ create table if not exists public.employee_payments (
   paid_on date not null default current_date,
   financial_entry_id uuid references public.financial_entries(id) on delete set null,
   note text,
-  entered_by uuid not null references public.profiles(id) on delete restrict,
+  entered_by uuid references public.profiles(id) on delete set null,
   created_at timestamptz not null default now()
 );
 
@@ -512,7 +512,7 @@ create table if not exists public.referral_entries (
   referred_creator_phone text not null,
   referrer_name text not null,
   referrer_phone text not null,
-  submitted_by uuid not null references public.profiles(id) on delete restrict,
+  submitted_by uuid references public.profiles(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   check (period_end >= period_start),
@@ -596,7 +596,7 @@ create table if not exists public.pk_events (
   host_profile_ids uuid[] not null,
   host_names text[] not null,
   notes text,
-  created_by uuid not null references public.profiles(id) on delete restrict,
+  created_by uuid references public.profiles(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   check (length(trim(event_name))>0),
@@ -879,7 +879,7 @@ create table if not exists public.room_assistant_followups (
   escalation_status text not null default 'none'
     check (escalation_status in ('none','pending','resolved')),
   lead_resolution text,
-  created_by uuid not null references public.profiles(id) on delete restrict,
+  created_by uuid references public.profiles(id) on delete set null,
   created_by_name text not null default '',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -1156,3 +1156,4 @@ grant execute on function public.my_host_platforms() to authenticated;
 grant execute on function public.pk_host_can_add_poster(uuid) to authenticated;
 grant execute on function public.pk_create_event(uuid,text,date,time,text,text,uuid[],text[],text) to authenticated;
 grant execute on function public.pk_attach_poster_path(uuid,text) to authenticated;
+

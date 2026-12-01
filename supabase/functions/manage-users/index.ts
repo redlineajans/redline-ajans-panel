@@ -53,7 +53,17 @@ Deno.serve(async (request) => {
       return json({ ok: true });
     }
 
-    if (input.action !== 'create') return json({ error: 'İşlem tanınmadı.' }, 400);
+    if (input.action === 'delete') {
+      const targetId = String(input.user_id ?? '');
+      if (!targetId || targetId === authData.user.id) return json({ error: 'Kendi yönetici hesabını silemezsin.' }, 400);
+      const { data: target, error: targetError } = await admin.from('profiles').select('id,role').eq('id', targetId).maybeSingle();
+      if (targetError) return json({ error: 'Hesap bilgisi alınamadı.' }, 500);
+      if (!target) return json({ error: 'Kullanıcı hesabı bulunamadı.' }, 404);
+      if (target.role === 'admin') return json({ error: 'Yönetici hesapları bu ekrandan silinemez.' }, 403);
+      const { error: deleteError } = await admin.auth.admin.deleteUser(targetId);
+      if (deleteError) return json({ error: 'Kullanıcı hesabı silinemedi. İlgili veritabanı güncellemesinin uygulandığını kontrol et.' }, 400);
+      return json({ ok: true });
+    }    if (input.action !== 'create') return json({ error: 'İşlem tanınmadı.' }, 400);
     const fullName = String(input.full_name ?? '').trim();
     const username = String(input.username ?? '').trim().toLowerCase();
     const email = String(input.email ?? '').trim().toLowerCase();
@@ -101,3 +111,4 @@ Deno.serve(async (request) => {
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 }
+
