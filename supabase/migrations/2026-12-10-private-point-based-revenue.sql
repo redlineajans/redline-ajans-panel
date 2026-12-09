@@ -58,14 +58,32 @@ $$;
 revoke all on function public.save_private_performance_revenue(uuid) from public, anon;
 grant execute on function public.save_private_performance_revenue(uuid) to authenticated;
 
--- Move previous supported-currency consultant amounts into the admin-only table before hiding them.
+-- Calculate existing consultant reports from their stored quota points and app rate.
 insert into public.admin_performance_revenue(report_id, platform_id, amount, currency)
-select id, platform_id, greatest(coalesce(revenue_contribution, 0), 0), currency
-from public.performance_entries
-where report_type = 'consultant'
-  and platform_id is not null
-  and currency in ('USD','TRY')
-on conflict (report_id) do nothing;
+select pe.id,
+       pe.platform_id,
+       greatest(coalesce(pe.quota_completed, 0), 0)::numeric / rates.points_per_usd,
+       'USD'
+from public.performance_entries pe
+join public.platforms p on p.id = pe.platform_id
+cross join lateral (
+  select case
+    when lower(p.name) like '%tanchat%' or lower(p.name) like '%tanstar%' then 50000
+    when lower(p.name) like '%linky%' then 5000
+    when lower(p.name) like '%timo%' then 20000
+    when lower(p.name) like '%layla%' or lower(p.name) like '%nivi%' then 15500
+    when lower(p.name) like '%sohbi%' then 5000
+    when lower(p.name) like '%simi%' then 4000
+  end::numeric as points_per_usd
+) rates
+where pe.report_type = 'consultant'
+  and pe.platform_id is not null
+  and rates.points_per_usd is not null
+on conflict (report_id) do update set
+  platform_id = excluded.platform_id,
+  amount = excluded.amount,
+  currency = 'USD',
+  updated_at = now();
 
 update public.performance_entries
 set revenue_contribution = 0, currency = 'USD'
