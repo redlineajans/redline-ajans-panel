@@ -8,7 +8,7 @@ const login = document.querySelector('#login');
 const app = document.querySelector('#app');
 const page = document.querySelector('#page');
 const notice = document.querySelector('#notice');
-let db, session, profile, platforms = [], profiles = [], assignedPlatformIds = new Set(), currentPage = 'overview', overviewPeriod = 'weekly';
+let db, session, profile, platforms = [], profiles = [], assignedPlatformIds = new Set(), currentPage = 'overview', overviewPeriod = 'weekly', overviewAnchor = '';
 
 if (!ready) setup.classList.remove('hidden');
 else {
@@ -71,6 +71,13 @@ function weekDates() {
   const monday = new Date(d); monday.setDate(d.getDate() - day);
   const sunday = new Date(monday); sunday.setDate(monday.getDate() + 6);
   return { start:dateInputValue(monday), end:dateInputValue(sunday) };
+}
+function weekDatesFor(value) {
+  const [year,month,day]=String(value||today()).split('-').map(Number);
+  const selected=new Date(year,month-1,day);selected.setHours(0,0,0,0);
+  const monday=new Date(selected);monday.setDate(selected.getDate()-((selected.getDay()+6)%7));
+  const sunday=new Date(monday);sunday.setDate(monday.getDate()+6);
+  return {start:dateInputValue(monday),end:dateInputValue(sunday)};
 }
 function roleName(role) { return ({admin:'Yönetici',assistant:'Asistan / Kayıtçı',consultant:'Danışman',subagency_owner:'Alt ajans sahibi',host:'Sunucu',room_assistant:'Oda Asistanı'})[role] || role; }
 function visibleName(person) { return person?.display_name?.trim() || person?.full_name || '—'; }
@@ -197,14 +204,16 @@ async function renderOverview() {
     page.querySelectorAll('[data-open]').forEach(button=>button.addEventListener('click',()=>openPage(button.dataset.open)));
     return;
   }
-  const count = async tableName => { const {count}=await db.from(tableName).select('id',{count:'exact',head:true}); return count||0; };
-  const now=new Date();
+  const anchor=overviewAnchor||today();
   const period=overviewPeriod==='monthly'
-    ? {start:`${today().slice(0,7)}-01`,end:dateInputValue(new Date(now.getFullYear(),now.getMonth()+1,0))}
-    : weekDates();
-  const [reportCount,financeResult,performanceResult] = await Promise.all([
-    count(profile.role==='assistant'?'performance_entries':'platform_reports'), db.from('financial_entries').select('entry_type,amount,currency,occurred_on').in('currency',['TRY','USD']).gte('occurred_on',period.start).lte('occurred_on',period.end), profile.role==='admin'?Promise.all([db.from('admin_performance_revenue').select('report_id,gross_amount,agency_amount,currency'),db.from('performance_entries').select('id,period_start').gte('period_start',period.start).lte('period_start',period.end)]):Promise.resolve({data:[]})
+    ? {start:`${anchor.slice(0,7)}-01`,end:dateInputValue(new Date(Number(anchor.slice(0,4)),Number(anchor.slice(5,7)),0))}
+    : weekDatesFor(anchor);
+  const reportTable=profile.role==='assistant'?'performance_entries':'platform_reports';
+  const reportDateColumn='period_start';
+  const [reportResult,financeResult,performanceResult] = await Promise.all([
+    db.from(reportTable).select('id',{count:'exact',head:true}).gte(reportDateColumn,period.start).lte(reportDateColumn,period.end), db.from('financial_entries').select('entry_type,amount,currency,occurred_on').in('currency',['TRY','USD']).gte('occurred_on',period.start).lte('occurred_on',period.end), profile.role==='admin'?Promise.all([db.from('admin_performance_revenue').select('report_id,gross_amount,agency_amount,currency'),db.from('performance_entries').select('id,period_start').gte('period_start',period.start).lte('period_start',period.end)]):Promise.resolve({data:[]})
   ]);
+  const reportCount=reportResult.count||0;
   const totals={}; (financeResult.data||[]).forEach(row=>{const c=row.currency||'TRY';totals[c]??={income:0,expense:0};totals[c][row.entry_type]+=Number(row.amount||0)});
   const rev={}, agencyEarnings={};
   if(profile.role==='admin'){
@@ -217,11 +226,15 @@ async function renderOverview() {
   const revenueText=Object.keys(rev).length?Object.entries(rev).map(([c,v])=>`${c}: ${money(v,c)}`).join(' · '):money(0,'USD');
   const agencyEarningsText=Object.keys(agencyEarnings).length?Object.entries(agencyEarnings).map(([c,v])=>`${c}: ${money(v,c)}`).join(' · '):money(0,'USD');
   const periodLabel=overviewPeriod==='monthly'?'Aylık':'Haftalık';
-  page.innerHTML=`${titleBlock('Genel Bakış','Yetki alanındaki dosya raporları, performans ve finans özetleri.',`<label class="field" style="min-width:160px;margin:0">Dönem<select id="overview-period"><option value="weekly" ${overviewPeriod==='weekly'?'selected':''}>Haftalık</option><option value="monthly" ${overviewPeriod==='monthly'?'selected':''}>Aylık</option></select></label>`)}
+  const periodControl=overviewPeriod==='monthly'
+    ? `<label class="field" style="min-width:155px;margin:0">Ay seç<input id="overview-anchor" type="month" value="${anchor.slice(0,7)}"></label>`
+    : `<label class="field" style="min-width:155px;margin:0">Haftadan bir tarih seç<input id="overview-anchor" type="date" value="${anchor}"></label>`;
+  page.innerHTML=`${titleBlock('Genel Bakış','Geçmiş haftaların ve ayların ciro, kazanç ve finans özetleri.',`<div class="form-grid" style="grid-template-columns:repeat(2,minmax(145px,1fr));gap:10px"><label class="field" style="min-width:145px;margin:0">Dönem<select id="overview-period"><option value="weekly" ${overviewPeriod==='weekly'?'selected':''}>Haftalık</option><option value="monthly" ${overviewPeriod==='monthly'?'selected':''}>Aylık</option></select></label>${periodControl}</div>`)}
     <div class="small" style="margin:0 0 12px">${periodLabel}: ${niceDate(period.start)} – ${niceDate(period.end)}</div>
     <div class="cards">${cardMetric(profile.role==='assistant'?'Performans raporların':'Erişebildiğin raporlar',reportCount,profile.role==='assistant'?'Kendi haftalık kayıtların':'Uygulama ve ajans kapsamına göre')}${cardMetric('Ciro katkısı',profile.role==='admin'?revenueText:'Yalnızca yönetici görebilir',profile.role==='admin'?`${periodLabel} performans raporlarından`:'Bu bilgiyi yalnızca yönetici görebilir')}${cardMetric('Ajans kazancı',profile.role==='admin'?agencyEarningsText:'Yalnızca yönetici görebilir',profile.role==='admin'?`${periodLabel} komisyon sonrası tutar`:'Bu bilgiyi yalnızca yönetici görebilir')}${cardMetric('Toplam gelir',formatTotal('income'),`${periodLabel} finans kayıtları`)}${cardMetric('Toplam gider',formatTotal('expense'),`${periodLabel} finans kayıtları`)}${cardMetric('Net gelir − gider',netTotals.length?netTotals.join(' · '):money(0,'TRY'),`${periodLabel} finans özeti`)}</div>
     <div class="columns"><article class="card"><h2>Hızlı bağlantılar</h2><p>İşlem yapmak istediğin bölümü aç.</p><div class="form-actions">${['admin','consultant','subagency_owner'].includes(profile.role)?'<button class="button" data-open="reports">Raporlar</button>':''}<button class="button" data-open="performance">Performans</button></div></article><article class="card"><h2>Güvenli erişim</h2><p>Bu oturumda yalnızca rolüne ve bağlı olduğun ekibe izin verilen kayıtlar gösterilir.</p><span class="pill">${esc(roleName(profile.role))}</span></article></div>`;
   document.querySelector('#overview-period')?.addEventListener('change',event=>{overviewPeriod=event.currentTarget.value;renderOverview();});
+  document.querySelector('#overview-anchor')?.addEventListener('change',event=>{const value=event.currentTarget.value;if(!value)return;overviewAnchor=overviewPeriod==='monthly'?`${value}-01`:value;renderOverview();});
   page.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>openPage(b.dataset.open)));
 }
 
