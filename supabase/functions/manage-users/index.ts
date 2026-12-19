@@ -28,6 +28,20 @@ Deno.serve(async (request) => {
     if (!actor?.active || actor.role !== 'admin') return json({ error: 'Bu işlem için yönetici yetkisi gerekli.' }, 403);
 
     const input = await request.json();
+    if (input.action === 'change_role') {
+      const targetId = String(input.user_id ?? '');
+      const role = String(input.role ?? '');
+      const changeableRoles = new Set(['assistant', 'consultant', 'host', 'room_assistant']);
+      if (!targetId || targetId === authData.user.id) return json({ error: 'Kendi yönetici rolünü bu ekrandan değiştiremezsin.' }, 400);
+      if (!changeableRoles.has(role)) return json({ error: 'Seçilen rol geçersiz.' }, 400);
+      const { data: target, error: targetError } = await admin.from('profiles').select('id,role').eq('id', targetId).maybeSingle();
+      if (targetError) return json({ error: 'Hesap bilgisi alınamadı.' }, 500);
+      if (!target) return json({ error: 'Kullanıcı hesabı bulunamadı.' }, 404);
+      if (target.role === 'admin' || target.role === 'subagency_owner') return json({ error: 'Yönetici ve alt ajans sahibi rolleri bu işlemle değiştirilemez.' }, 403);
+      const { error } = await admin.from('profiles').update({ role }).eq('id', targetId);
+      if (error) return json({ error: 'Kullanıcı rolü güncellenemedi.' }, 400);
+      return json({ ok: true, role });
+    }
     if (input.action === 'reset_password') {
       const targetId = String(input.user_id ?? '');
       const newPassword = String(input.password ?? '');
