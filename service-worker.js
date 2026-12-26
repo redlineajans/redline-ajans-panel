@@ -1,4 +1,4 @@
-const CACHE_NAME = "red-line-panel-shell-v9";
+const CACHE_NAME = "red-line-panel-shell-v10";
 const APP_SHELL = ["./", "./index.html", "./style.css", "./app.js", "./supabase-config.js", "./manifest.webmanifest", "./assets/redline-logo.jpeg", "./assets/app-icon-192.png", "./assets/app-icon-512.png"];
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));

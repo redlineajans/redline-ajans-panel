@@ -16,6 +16,7 @@ Bu klasör, gerçek giriş ve kayıt sistemi için başlangıç paketidir. Aray�
 - `supabase/migrations/2026-11-17-weekly-referral-entries.sql`: uygulama ve haftaya bağlı referans kayıtlarını, danışman uygulama yetkisine göre korunan erişim kurallarıyla ekler.
 - `supabase/migrations/2026-11-17-pk-host-tracking.sql`: Sunucu rolü, özel PK afiş alanı ve uygulama yetkisine göre PK takibini ekler.
 - `supabase/migrations/2026-11-25-room-assistant-operations.sql`: Oda Asistanı rolünü, uygulama bazlı rapor erişimini ve günlük yayıncı takibi / Baş Asistana yönlendirme kayıtlarını ekler.
+- `supabase/migrations/2026-12-22-sohbi-consultant-daily-tasks.sql`: Sohbi’ye atanmış danışman için günlere göre görev listesi, günlük işaretleme ve isteğe bağlı etkinlik/PK ile oda hediye atışı kaydını ekler.
 - `supabase/migrations/2026-11-25-host-platform-pk-create.sql`: Sunucunun atandığı uygulamayı görmesini ve yalnızca kendisi adına PK kaydı oluşturup afiş ekleyebilmesini sağlar.
 - `supabase/functions/`: kullanıcı adıyla giriş, yönetici hesabı açma/kapatma ve ilk giriş parolası yenileme işlevleri.
 
@@ -68,6 +69,15 @@ Var olan Supabase projesi kullanılıyorsa SQL Editor'de, daha önce çalıştı
 - Danışman kendi adını seçerek uygulama, hafta tarihleri, tamamlanan toplam kota, arka plan kotası, haftalık sorunlar ve çözüm önerilerini girer.
 - Yönetici iki rapor türünü de personel adına girebilir ve ekip kayıtlarını birlikte görebilir. Ciro katkısı yalnızca yönetici formunda bulunur.
 - Günlük performans formları bu haftalık raporlardan ayrı kalır.
+
+## Sohbi danışman görev takibi
+
+- Yönetici ve Sohbi uygulamasına atanmış danışman, **Danışman Görev Takibi** bölümünü görür. Diğer danışmanlar bu özel görev ekranını görmez.
+- Danışman, tarih seçerek o günün görev listesini açar. Pazartesi–Pazar görevleri haftalık çalışma programına göre gelir; her görev ayrı işaretlenebilir. Günlük görev kaydı ve notları tarih bazında saklanır, geçmiş günler ve haftalar tekrar açılabilir.
+- Gün sonu notları; yeni kayıtlar, aktif yayıncılar, sesli aramalar, bonus/çekimler, ilk çekimler, grup işlemleri, yönetimden destek gerekenler ve yarın takip edilecekleri kapsar.
+- **Etkinlik / PK oldu mu?**, etkinlik notu ve **odada hediye atışı (gem)** alanları isteğe bağlıdır. Boş bırakılması kaydetmeyi engellemez.
+- Bu bölüm kota veya gem hedefini toplamaz. Danışman haftalık kota ve arka plan kotasını mevcut **Performans** bölümüne girmeye devam eder; günlük/haftalık rapor dosyalarını yönetici **Raporlar** bölümüne yükler.
+- Mevcut Supabase projesinde `supabase/migrations/2026-12-22-sohbi-consultant-daily-tasks.sql` dosyasını SQL Editor'de bir kez çalıştır. Sonra ZIP içindeki panel dosyalarını GitHub deposunun ana dizinine yükleyip commit et.
 - Yönetici ve alt ajans görünümünde performans kayıtları türlerine göre filtrelenir; tabloda asistan numara/kayıt sayıları ile danışman kota alanları ayrı sütunlarda gösterilir.
 - Dar ekranlarda menü açılır; menü dışındaki alana dokununca veya bir bölüm seçince kapanır. Telefonda tarayıcının “Masaüstü sitesi” seçeneği kapalı olmalıdır.
 - Mevcut Supabase projesinde Layla'yı Layla–Nivi olarak güncellemek, Sohbi'yi aktifleştirmek ve Simi'yi eklemek için `supabase/migrations/2026-11-16-platform-menu-updates.sql` dosyasını SQL Editor'de bir kez çalıştır.
