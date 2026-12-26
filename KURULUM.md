@@ -135,6 +135,14 @@ Var olan Supabase projesi kullanılıyorsa SQL Editor'de, daha önce çalıştı
 - Oda Asistanı çözemediği konuyu takip kaydında yazar; kayıt ilgili uygulamanın danışmanına (Baş Asistanına) ve yöneticiye görünür. Danışman çözüm notu girip konuyu kapatabilir. Oda Asistanı kendi oluşturduğu takip kayıtlarını düzenler; silme yalnızca yöneticiye açıktır.
 - Mevcut Supabase projesinde `supabase/migrations/2026-11-25-room-assistant-operations.sql` dosyasını SQL Editor'de bir kez çalıştır. Sonra güncel panel dosyalarını GitHub'a yükle. Yeni Oda Asistanı kullanıcıları açabilmek için paketteki `supabase/functions/manage-users/index.ts` kodunu Supabase Edge Functions'taki `manage-users` işlevine yükleyip yeniden dağıt.
 
+## Oda Asistanı günlük görev programı
+
+- **Oda Operasyonları** içinde **Günlük görevler** ve **Yayıncı takibi** sekmeleri bulunur. Önceden kullanılan yayıncı bazlı takip ekranı korunmuştur.
+- Oda Asistanı, danışmanın uygulama içinden odaya yönlendirdiği yeni yayıncıları karşılar; günlük yayın ve aktifliği, rapordaki kota durumunu, PK/etkinlik yönlendirmelerini, oda canlılığını ve destekçi katılımını takip eder. Panel yalnızca işaretleme ve notları kaydeder; uygulama içinden mesaj göndermez ve kota/puan verisi toplamaz.
+- Pazartesi–Pazar görevleri ilgili gün seçildiğinde görünür. Cumartesi danışmanla gelecek haftanın PK/etkinlik taslağını hazırlama; pazar planı sonlandırıp yönetim formu için bilgileri zamanında iletme görevleri de programdadır.
+- Gün sonu notlarında odaya gelen yeni yayıncılar, takip gerekenler, PK/etkinlik ve destekçi etkileşimi, çözülen veya danışmana aktarılan konular ve ertesi gün takipleri yazılır. Etkinlik/PK durumu, notu ve odadaki hediye atışı gem miktarı isteğe bağlıdır; boş bırakılabilir.
+- Oda Asistanı yalnızca kendi günlük kayıtlarını görüp düzenler. Danışman yalnızca atandığı Sohbi uygulamasının görev kayıtlarını görür; yönetici tüm kayıtları görebilir. Yeni görevlere ait tablo ve erişim kuralları için `supabase/migrations/2026-12-22-room-assistant-daily-tasks.sql` dosyasını mevcut Supabase projesinin SQL Editor'ünde **bir kez** çalıştır. Daha sonra güncel panel dosyalarını GitHub deposunun ana dizinine yükleyip commit et.
+
 ## Bu sürümün sınırı
 
 Bu sürüm; kullanıcı adıyla giriş, ilk girişte parola değiştirme, rol bazlı ekranlar, platform listesi, dosya raporu arşivi, çalışan ödeme tablosu, otomatik gider kaydı, finans kaydı, haftalık performans girişi, haftalık referans kayıtları, sunucu PK takibi ve sunum durumu bildirimi, danışman uygulama ataması ve hesap kapatma akışlarını içerir. Eski yayıncı verileri veritabanında korunur ancak panelde ayrı bir Yayıncılar bölümü gösterilmez. Rol bazlı erişim veritabanında da uygulanır.
