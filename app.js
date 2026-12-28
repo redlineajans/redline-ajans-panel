@@ -152,7 +152,7 @@ function buildNav() {
   if(['admin','consultant','room_assistant'].includes(profile.role))entries.push({id:'room-operations',icon:'◎',name:'Oda Operasyonları'});
   if(profile.role==='admin'||(profile.role==='consultant'&&consultantTaskPlatforms().length>0))entries.push({id:'consultant-tasks',icon:'☑',name:'Danışman Görev Takibi'});
   if (['admin','assistant','consultant'].includes(profile.role)) entries.push({id:'referrals',icon:'↗',name:'Referans Kayıtları'});
-  if (['admin','consultant','host'].includes(profile.role)) entries.push({id:'pk',icon:'★',name:'PK Takip'});
+  if (['admin','consultant','host','room_assistant'].includes(profile.role)) entries.push({id:'pk',icon:'★',name:'PK Takip'});
   if (profile.role === 'admin') entries.push({id:'users',icon:'♧',name:'Kullanıcı Yönetimi'});
   if(profile.role!=='room_assistant'){
     entries.push({heading:'UYGULAMALAR'});
@@ -166,7 +166,7 @@ function buildNav() {
 async function openPage(id) {
   if(profile.role==='host'&&!['overview','my-payments','pk','host-performance'].includes(id)&&!id.startsWith('platform:'))return openPage('overview');
   if(profile.role==='consultant'&&!['overview','reports','my-payments','performance','referrals','pk','host-performance','room-operations','consultant-tasks'].includes(id))return openPage('overview');
-  if(profile.role==='room_assistant'&&!['overview','reports','room-operations','my-payments'].includes(id))return openPage('overview');
+  if(profile.role==='room_assistant'&&!['overview','reports','room-operations','my-payments','pk'].includes(id))return openPage('overview');
   if(['consultant','host'].includes(profile.role)&&id.startsWith('platform:')&&!assignedPlatformIds.has(id.slice('platform:'.length)))return openPage('overview');
   currentPage=id;
   const platform = id.startsWith('platform:') ? platforms.find(p=>p.id===id.split(':')[1]) : null;
@@ -895,9 +895,9 @@ async function renderReferrals(filters={}) {
 }
 
 async function renderPkEvents(filters={}) {
-  const isManager=['admin','consultant'].includes(profile.role);
+  const isManager=['admin','consultant','room_assistant'].includes(profile.role);
   const canCreate=isManager||profile.role==='host';
-  const allowedPlatforms=profile.role==='consultant'||profile.role==='host'
+  const allowedPlatforms=['consultant','host','room_assistant'].includes(profile.role)
     ? platforms.filter(p=>assignedPlatformIds.has(p.id))
     : platforms.filter(p=>p.status==='active');
   if(!allowedPlatforms)return;
