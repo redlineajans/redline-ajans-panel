@@ -8,7 +8,7 @@ const login = document.querySelector('#login');
 const app = document.querySelector('#app');
 const page = document.querySelector('#page');
 const notice = document.querySelector('#notice');
-let db, session, profile, platforms = [], profiles = [], assignedPlatformIds = new Set(), currentPage = 'overview', overviewPeriod = 'weekly', overviewAnchor = '', roomOperationsTab='tasks';
+let db, session, profile, platforms = [], profiles = [], assignedPlatformIds = new Set(), currentPage = 'overview', overviewPeriod = 'weekly', overviewAnchor = '', roomOperationsTab='tasks', consultantTaskPlatformId='';
 
 if (!ready) setup.classList.remove('hidden');
 else {
@@ -150,8 +150,7 @@ function buildNav() {
   if(!['host','room_assistant'].includes(profile.role))entries.push({id:'performance',icon:'↗',name:'Performans'});
   if(['admin','consultant','host'].includes(profile.role))entries.push({id:'host-performance',icon:'✓',name:'Sunucu Performansı'});
   if(['admin','consultant','room_assistant'].includes(profile.role))entries.push({id:'room-operations',icon:'◎',name:'Oda Operasyonları'});
-  const sohbiPlatform=platforms.find(p=>String(p.name||'').toLocaleLowerCase('tr-TR').includes('sohbi'));
-  if(profile.role==='admin'||(profile.role==='consultant'&&sohbiPlatform&&assignedPlatformIds.has(sohbiPlatform.id)))entries.push({id:'consultant-tasks',icon:'☑',name:'Danışman Görev Takibi'});
+  if(profile.role==='admin'||(profile.role==='consultant'&&consultantTaskPlatforms().length>0))entries.push({id:'consultant-tasks',icon:'☑',name:'Danışman Görev Takibi'});
   if (['admin','assistant','consultant'].includes(profile.role)) entries.push({id:'referrals',icon:'↗',name:'Referans Kayıtları'});
   if (['admin','consultant','host'].includes(profile.role)) entries.push({id:'pk',icon:'★',name:'PK Takip'});
   if (profile.role === 'admin') entries.push({id:'users',icon:'♧',name:'Kullanıcı Yönetimi'});
@@ -194,9 +193,17 @@ async function openPage(id) {
 function titleBlock(title, subtitle, action='') { return `<div class="page-title"><div><div class="eyebrow-small">Red Line Ajans · Özel panel</div><h1>${esc(title)}</h1><p>${esc(subtitle)}</p></div>${action}</div>`; }
 function cardMetric(label,value,foot='') { return `<article class="card"><div class="metric-label">${esc(label)}</div><div class="metric-value">${esc(value)}</div><div class="metric-foot">${esc(foot)}</div></article>`; }
 function table(headers, rows, empty='Henüz kayıt yok.') { return `<div class="table-scroll"><table><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.join(''):`<tr><td colspan="${headers.length}"><div class="empty">${esc(empty)}</div></td></tr>`}</tbody></table></div>`; }
+function isSohbiPlatform(p) { return String(p?.name || '').toLocaleLowerCase('tr-TR').includes('sohbi'); }
+function isTanchatPlatform(p) { const n = String(p?.name || '').toLocaleLowerCase('tr-TR'); return n.includes('tanchat') || n.includes('tanstar'); }
+function consultantTaskPlatforms() {
+  const supported = platforms.filter(p => isSohbiPlatform(p) || isTanchatPlatform(p));
+  if (profile.role === 'admin') return supported;
+  if (profile.role === 'consultant') return supported.filter(p => assignedPlatformIds.has(p.id));
+  return [];
+}
 function hasSohbiAccess() {
   if (profile.role === 'admin') return true;
-  const sohbi = platforms.find(p => String(p.name || '').toLocaleLowerCase('tr-TR').includes('sohbi'));
+  const sohbi = platforms.find(isSohbiPlatform);
   return !!(sohbi && assignedPlatformIds.has(sohbi.id));
 }
 function roomOperationsTabs(active) { if (!hasSohbiAccess()) return ''; return `<div class="room-ops-tabs" role="tablist" aria-label="Oda operasyonları bölümleri"><button type="button" role="tab" aria-selected="${active==='tasks'}" class="${active==='tasks'?'active':''}" data-room-tab="tasks">Günlük görevler</button><button type="button" role="tab" aria-selected="${active==='publishers'}" class="${active==='publishers'?'active':''}" data-room-tab="publishers">Yayıncı takibi</button></div>`; }
@@ -236,8 +243,7 @@ async function renderOverview() {
   const revenueText=Object.keys(rev).length?Object.entries(rev).map(([c,v])=>`${c}: ${money(v,c)}`).join(' · '):money(0,'USD');
   const agencyEarningsText=Object.keys(agencyEarnings).length?Object.entries(agencyEarnings).map(([c,v])=>`${c}: ${money(v,c)}`).join(' · '):money(0,'USD');
   const periodLabel=overviewPeriod==='monthly'?'Aylık':'Haftalık';
-  const sohbiForTasks=platforms.find(p=>String(p.name||'').toLocaleLowerCase('tr-TR').includes('sohbi'));
-  const canOpenConsultantTasks=profile.role==='admin'||(profile.role==='consultant'&&sohbiForTasks&&assignedPlatformIds.has(sohbiForTasks.id));
+  const canOpenConsultantTasks=profile.role==='admin'||(profile.role==='consultant'&&consultantTaskPlatforms().length>0);
   const consultantTasksShortcut=canOpenConsultantTasks?'<button class="button" data-open="consultant-tasks">Danışman Görev Takibi</button>':'';
   const periodControl=overviewPeriod==='monthly'
     ? `<label class="field" style="min-width:155px;margin:0">Ay seç<input id="overview-anchor" type="month" value="${anchor.slice(0,7)}"></label>`
@@ -518,47 +524,128 @@ const SOHBI_DAILY_TASKS = {
 const SOHBI_DAY_NAMES = ['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
 const SOHBI_DAY_SHORT = ['Paz','Pzt','Sal','Çar','Per','Cum','Cmt'];
 
+const TANCHAT_DAILY_TASKS = {
+  1: [
+    ['review_report','Yönetimden gelen haftalık raporu incele.'],
+    ['enter_last_week','Geçen haftanın toplam puan/kotasını ve arka plan toplam kotasını ajans panelindeki Performans bölümüne işle.'],
+    ['review_publishers','Haftalık yayıncı raporunu puan, aktiflik, hedef, çekim ve destek ihtiyacına göre incele; gerekli notları al.'],
+    ['monday_meeting','Pazartesi toplantısında sonuçları paylaş ve 50.000.000 puan (1.000$) hedefi için yayıncı bazında takip planı oluştur.'],
+    ['priority_publishers','Öncelikli yayıncılarla iletişime geç; gerekenleri sesli ara, hedefleri konuş ve motive et.'],
+    ['check_bonus','Haftalık kota bonuslarının yatışını kontrol et; yattıysa toplu çekim sürecini başlat.'],
+    ['first_withdrawal','212.000 puana (4$) ulaşan ve ilk çekimini yapacak yeni yayıncıya adımları anlat; çekim sonrası grup geçişini yap.'],
+  ],
+  2: [
+    ['recheck_bonus','Bonusların yatışını tekrar kontrol et; pazartesi tamamlanmayan toplu çekimleri takip et.'],
+    ['new_first_withdrawals','212.000 puana (4$) ulaşan yeni yayıncıların ilk çekimlerini adım adım yaptır.'],
+    ['move_groups','Çekimini tamamlayan yayıncıların grup geçişlerini yap.'],
+    ['follow_monday','Pazartesi takip kararı alınan yayıncılarla iletişime geç; gerekiyorsa sesli ara.'],
+    ['check_weekly_start','Aktif yayıncıların haftalık hedeflerine başlayıp başlamadığını kontrol et.'],
+  ],
+  3: [
+    ['new_registration_label','“Yeni Kayıt” etiketindeki yayıncılarla yakından ilgilen.'],
+    ['app_profile_live','Tanchat’i kullanma, profil düzenleme ve ilk yayın açma konusunda yardımcı ol.'],
+    ['find_barriers','Yayına başlamayanların engellerini öğren ve birlikte bir sonraki adımı belirle.'],
+    ['closer_newcomers','Yeni yayıncı uygulamaya alışana kadar daha sık iletişim kur.'],
+    ['approaching_withdrawal','İlk çekime (212.000 puan / 4$) yaklaşan yayıncıların durumunu takip et.'],
+  ],
+  4: [
+    ['active_and_withdrawn','“Aktif Yayıncı” ve “Çekim Yaptı” etiketlerindeki yayıncılarla görüş.'],
+    ['check_activity_goals','Aktifliklerini, puanlarını ve haftalık hedeflerini kontrol et.'],
+    ['call_behind','Hedefinin gerisinde kalanları sesli ara; uygulanabilir yayın/arama planı oluştur.'],
+    ['profile_advice','Profil düzenleme ve yayıncılık gelişimi için somut öneriler ver.'],
+  ],
+  5: [
+    ['community_presence','Odalar, gruplar ve ajans ailelerinde aktif ol; grup huzurunu takip et.'],
+    ['motivation_messages','Yayıncıların puan ve aramalarını artırmaya yönelik motivasyon mesajları paylaş.'],
+    ['invite_chat_group','İlk çekimini tamamlayan uygun yayıncıya sohbet grubuna katılmak isteyip istemediğini sor; kabul ederse ekle.'],
+    ['check_weekly_target','Haftalık 50.000.000 puan hedef durumunu Performans bölümündeki raporla kontrol et; gereken takip notunu yaz.'],
+  ],
+  6: [
+    ['check_streaming','Yayıncıların yayın açma ve hedeflerine devam etme durumunu kontrol et.'],
+    ['support_active','Desteğe ihtiyaç duyan aktif yayıncılarla iletişime geç.'],
+    ['track_new_registrations','Yanıt vermeyen veya yayına başlamamış yeni kayıtları takip listesine ekle.'],
+    ['extra_support_plan','Haftalık hedef gerideyse yayıncılarla ek destek planı oluştur.'],
+  ],
+  0: [
+    ['review_week','Haftalık raporları ve Performans bölümündeki toplamları inceleyip 50.000.000 puan hedefiyle karşılaştır.'],
+    ['list_publishers','Yeni kayıt, aktif yayıncı, çekim yapan ve takip bekleyen yayıncıları listele.'],
+    ['prepare_monday','Pazartesi toplantısı için sonuçları, önemli yayıncı notlarını ve takip planını hazırla.'],
+    ['note_pending','Bonus ve çekim bekleyen yayıncıları not et.'],
+  ],
+};
+
+function consultantTaskConfig(platform) {
+  if (isTanchatPlatform(platform)) {
+    return {
+      shortName: 'Tanchat',
+      unit: 'puan',
+      programLabel: 'Tanchat haftalık programı',
+      giftLabel: 'Odada hediye atışı (puan)',
+      firstWithdrawalPlaceholder: '212.000 puana (4$) ulaşanlar ve verilen destek',
+      notesHint: 'Haftalık puan/kota hedefi (50.000.000 puan) Performans bölümünde takip ediliyor.',
+      tasks: TANCHAT_DAILY_TASKS,
+    };
+  }
+  return {
+    shortName: 'Sohbi',
+    unit: 'gem',
+    programLabel: 'Sohbi haftalık programı',
+    giftLabel: 'Odada hediye atışı (gem)',
+    firstWithdrawalPlaceholder: '25.000 geme ulaşanlar ve verilen destek',
+    notesHint: 'Gem/kota bilgisi girme; bunlar Performans bölümünde takip ediliyor.',
+    tasks: SOHBI_DAILY_TASKS,
+  };
+}
+
 async function renderConsultantTasks() {
   if(!['admin','consultant'].includes(profile.role)) {
-    page.innerHTML=titleBlock('Danışman Görev Takibi','Bu bölüm yalnızca Sohbi danışmanına ve yöneticiye açıktır.')+'<div class="empty">Bu görev ekranına erişim yetkin yok.</div>';
+    page.innerHTML=titleBlock('Danışman Görev Takibi','Bu bölüm yalnızca danışmanlara ve yöneticiye açıktır.')+'<div class="empty">Bu görev ekranına erişim yetkin yok.</div>';
     return;
   }
-  const sohbi=platforms.find(p=>String(p.name||'').toLocaleLowerCase('tr-TR').includes('sohbi'));
-  if(!sohbi) return page.innerHTML=titleBlock('Danışman Görev Takibi','Sohbi uygulaması bulunamadı.')+'<div class="empty">Uygulama listesinde Sohbi görünmüyor. Önce Sohbi uygulamasının panelde aktif olduğunu kontrol et.</div>';
-  if(profile.role==='consultant'&&!assignedPlatformIds.has(sohbi.id)) return page.innerHTML=titleBlock('Danışman Görev Takibi','Yalnızca Sohbi uygulamasına atanmış danışman kullanabilir.')+'<div class="empty">Sohbi için yetkin bulunmuyor.</div>';
+  const available=consultantTaskPlatforms();
+  if(!available.length) return page.innerHTML=titleBlock('Danışman Görev Takibi','Yetkili görev programı bulunamadı.')+'<div class="empty">Bu hesap için görev takibi tanımlı bir uygulama ataması bulunmuyor.</div>';
+  let activePlatform=available.find(p=>p.id===consultantTaskPlatformId)||available[0];
+  consultantTaskPlatformId=activePlatform.id;
+  const cfg=consultantTaskConfig(activePlatform);
+  const platformTabsHtml=available.length>1
+    ? `<div class="room-ops-tabs" role="tablist" aria-label="Uygulama görev programları">${available.map(p=>`<button type="button" role="tab" aria-selected="${p.id===activePlatform.id}" class="${p.id===activePlatform.id?'active':''}" data-task-platform="${p.id}">${esc(p.name)}</button>`).join('')}</div>`
+    : '';
+  const wirePlatformTabs=()=>{
+    page.querySelectorAll('[data-task-platform]').forEach(btn=>btn.addEventListener('click',()=>{consultantTaskPlatformId=btn.dataset.taskPlatform;renderConsultantTasks();}));
+  };
 
   let selectedDate=today();
   let anchor=weekDatesFor(selectedDate).start;
   let records=[];
   const loadWeek=async()=>{
     const dates=weekDatesFor(anchor);
-    let query=db.from('consultant_daily_tasks').select('*').eq('platform_id',sohbi.id).gte('task_date',dates.start).lte('task_date',dates.end).order('task_date').order('created_at');
+    let query=db.from('consultant_daily_tasks').select('*').eq('platform_id',activePlatform.id).gte('task_date',dates.start).lte('task_date',dates.end).order('task_date').order('created_at');
     if(profile.role==='consultant')query=query.eq('entered_by',profile.id);
     const {data,error}=await query;
-    if(error){page.innerHTML=titleBlock('Danışman Görev Takibi','Sohbi danışmanının günlük görevleri.')+`<div class="empty">${esc(error.message)}<br>Danışman görev takibi SQL dosyası Supabase’te henüz çalıştırılmamış olabilir.</div>`;return false;}
+    if(error){page.innerHTML=`${titleBlock('Danışman Görev Takibi',`${cfg.shortName} danışmanının günlük görevleri.`)}${platformTabsHtml}<div class="empty">${esc(error.message)}<br>Danışman görev takibi SQL güncellemesi Supabase’te henüz çalıştırılmamış olabilir.</div>`;wirePlatformTabs();return false;}
     records=data||[];return true;
   };
   const dateObj=value=>new Date(`${value}T00:00:00`);
   const writeDate=date=>dateInputValue(date);
   const shiftDate=(value,days)=>{const d=dateObj(value);d.setDate(d.getDate()+days);return writeDate(d);};
   const prettyWeek=()=>{const range=weekDatesFor(anchor);return `${niceDate(range.start)} – ${niceDate(range.end)}`;};
-  const dayTasks=value=>SOHBI_DAILY_TASKS[dateObj(value).getDay()]||[];
-  const entriesForDate=value=>records.filter(r=>r.task_date===value);
+  const dayTasks=value=>cfg.tasks[dateObj(value).getDay()]||[];
   const savedDates=new Set(records.map(r=>r.task_date));
   const totalChecked=records.reduce((n,r)=>n+(Array.isArray(r.completed_tasks)?r.completed_tasks.length:0),0);
   const weeklyDays=weekDatesFor(anchor);
   const weekDatesList=Array.from({length:7},(_,i)=>shiftDate(weeklyDays.start,i));
-  const weekTitle=()=>`${prettyWeek()} · Sohbi`;
+  const weekTitle=()=>`${prettyWeek()} · ${cfg.shortName}`;
   const renderAdmin=()=>{
     const rows=records.slice().sort((a,b)=>a.task_date.localeCompare(b.task_date)||String(a.entered_by_name||'').localeCompare(String(b.entered_by_name||''))).map(r=>{
       const items=dayTasks(r.task_date);const checked=new Set(Array.isArray(r.completed_tasks)?r.completed_tasks:[]);
       const taskList=items.map(([id,label])=>`<li>${checked.has(id)?'✓':'○'} ${esc(label)}</li>`).join('');
-      return `<tr><td>${niceDate(r.task_date)}<small class="small">${SOHBI_DAY_NAMES[dateObj(r.task_date).getDay()]}</small></td><td>${esc(r.entered_by_name||'Danışman')}</td><td>${checked.size} / ${items.length}</td><td>${r.event_status==null?'—':r.event_status==='yes'?'Oldu':'Olmadı'}${r.event_note?`<small class="small">${esc(r.event_note)}</small>`:''}</td><td>${r.room_gift_points==null?'—':`${esc(r.room_gift_points)} gem`}</td><td><details class="task-readmore"><summary>Görevleri ve notları gör</summary><ul>${taskList}</ul>${[['Yeni kayıtlar',r.new_signups],['Aktif yayıncılar',r.active_publishers],['Sesli aramalar',r.voice_calls],['Bonus ve çekimler',r.bonus_withdrawals],['İlk çekimler',r.first_withdrawals],['Grup işlemleri',r.group_actions],['Yönetimden destek gerekenler',r.management_support],['Yarın takip edilecekler',r.tomorrow_followups]].filter(([,v])=>v).map(([label,value])=>`<p><b>${label}:</b> ${esc(value)}</p>`).join('')}</details></td></tr>`;
+      return `<tr><td>${niceDate(r.task_date)}<small class="small">${SOHBI_DAY_NAMES[dateObj(r.task_date).getDay()]}</small></td><td>${esc(r.entered_by_name||'Danışman')}</td><td>${checked.size} / ${items.length}</td><td>${r.event_status==null?'—':r.event_status==='yes'?'Oldu':'Olmadı'}${r.event_note?`<small class="small">${esc(r.event_note)}</small>`:''}</td><td>${r.room_gift_points==null?'—':`${esc(Number(r.room_gift_points).toLocaleString('tr-TR'))} ${cfg.unit}`}</td><td><details class="task-readmore"><summary>Görevleri ve notları gör</summary><ul>${taskList}</ul>${[['Yeni kayıtlar',r.new_signups],['Aktif yayıncılar',r.active_publishers],['Sesli aramalar',r.voice_calls],['Bonus ve çekimler',r.bonus_withdrawals],['İlk çekimler',r.first_withdrawals],['Grup işlemleri',r.group_actions],['Yönetimden destek gerekenler',r.management_support],['Yarın takip edilecekler',r.tomorrow_followups]].filter(([,v])=>v).map(([label,value])=>`<p><b>${label}:</b> ${esc(value)}</p>`).join('')}</details></td></tr>`;
     });
-    page.innerHTML=`${titleBlock('Danışman Görev Takibi','Sohbi danışmanının günlük görev kayıtlarını ve isteğe bağlı etkinlik notlarını görüntüle.')}
+    page.innerHTML=`${titleBlock('Danışman Görev Takibi',`${cfg.shortName} danışmanının günlük görev kayıtlarını ve isteğe bağlı etkinlik notlarını görüntüle.`)}${platformTabsHtml}
       <article class="card task-week-head"><div><span class="metric-label">Seçili hafta</span><h2>${weekTitle()}</h2></div><div class="task-week-nav"><button class="button" data-week-shift="-7">← Önceki hafta</button><button class="button" data-week-shift="7">Sonraki hafta →</button></div></article>
-      <div class="cards task-summary">${cardMetric('Kaydedilen gün',`${savedDates.size} / 7`,'Günlük görev kayıtları')}${cardMetric('İşaretlenen görev',totalChecked,'Sohbi haftalık programı')}${cardMetric('Etkinlik / PK',records.filter(r=>r.event_status==='yes').length,'Bu haftaki kayıtlarda')}${cardMetric('Oda hediyesi',`${records.reduce((n,r)=>n+Number(r.room_gift_points||0),0).toLocaleString('tr-TR')} gem`,'İsteğe bağlı girilen toplam')}</div>
+      <div class="cards task-summary">${cardMetric('Kaydedilen gün',`${savedDates.size} / 7`,'Günlük görev kayıtları')}${cardMetric('İşaretlenen görev',totalChecked,cfg.programLabel)}${cardMetric('Etkinlik / PK',records.filter(r=>r.event_status==='yes').length,'Bu haftaki kayıtlarda')}${cardMetric('Oda hediyesi',`${records.reduce((n,r)=>n+Number(r.room_gift_points||0),0).toLocaleString('tr-TR')} ${cfg.unit}`,'İsteğe bağlı girilen toplam')}</div>
       <article class="card"><h2>Haftalık günlük kayıtlar</h2>${table(['Tarih','Danışman','Tamamlanan görev','Etkinlik / PK','Odada hediye atışı','Detay'],rows,'Bu hafta henüz günlük görev kaydı yok.')}</article>`;
+    wirePlatformTabs();
     page.querySelectorAll('[data-week-shift]').forEach(b=>b.addEventListener('click',()=>{anchor=shiftDate(anchor,Number(b.dataset.weekShift));selectedDate=anchor;renderConsultantTasks();}));
   };
   const renderConsultant=()=>{
@@ -567,20 +654,21 @@ async function renderConsultantTasks() {
     const tasks=dayTasks(selectedDate);
     const future=selectedDate>today();
     const dayButtons=weekDatesList.map(value=>{const d=dateObj(value),dow=d.getDay();const list=dayTasks(value);const row=records.find(r=>r.task_date===value);const n=Array.isArray(row?.completed_tasks)?row.completed_tasks.length:0;const state=row?(n===list.length?'Tamamlandı':`Kaydedildi · ${n}/${list.length}`):'Bekliyor';return `<button type="button" class="task-day ${selectedDate===value?'selected':''} ${row&&n===list.length?'done':''}" data-task-date="${value}"><b>${SOHBI_DAY_SHORT[dow]}</b><span>${d.toLocaleDateString('tr-TR',{day:'numeric',month:'short'})}</span><small>${state}</small></button>`;}).join('');
-    page.innerHTML=`${titleBlock('Danışman Görev Takibi','Sohbi · Günlük görevlerini işaretle ve gün sonu notlarını kaydet.')}
+    page.innerHTML=`${titleBlock('Danışman Görev Takibi',`${cfg.shortName} · Günlük görevlerini işaretle ve gün sonu notlarını kaydet.`)}${platformTabsHtml}
       <article class="card task-week-head"><div><span class="metric-label">Seçili hafta</span><h2>${weekTitle()}</h2></div><div class="task-week-nav"><button class="button" data-week-shift="-7">← Önceki hafta</button><button class="button" data-week-shift="7">Sonraki hafta →</button></div></article>
       <div class="task-days">${dayButtons}</div>
       <div class="cards task-summary">${cardMetric('Kaydedilen gün',`${savedDates.size} / 7`,'Bu hafta')}${cardMetric('İşaretlenen görev',totalChecked,'Günlük kontrol listesinden')}</div>
-      <form id="consultant-task-form" class="consultant-task-layout"><article class="card task-check-card"><div class="section-head"><div><h2>Bugünün görevleri</h2><p>${niceDate(selectedDate)} · ${SOHBI_DAY_NAMES[dateObj(selectedDate).getDay()]}</p></div><span class="pill">${tasks.length} görev</span></div><div class="task-checklist">${tasks.map(([id,label])=>`<label class="task-check-row"><input type="checkbox" name="completed_tasks" value="${id}" ${checked.has(id)?'checked':''} ${future?'disabled':''}><span>${esc(label)}</span></label>`).join('')}</div><div class="task-optional"><h3>İsteğe bağlı günlük bilgiler</h3><div class="form-grid"><label class="field">Etkinlik / PK oldu mu?<select name="event_status" ${future?'disabled':''}><option value="">Belirtmek istemiyorum / yok</option><option value="yes" ${current?.event_status==='yes'?'selected':''}>Evet, oldu</option><option value="no" ${current?.event_status==='no'?'selected':''}>Hayır, olmadı</option></select></label><label class="field">Odada hediye atışı (gem)<input name="room_gift_points" type="number" min="0" step="1" inputmode="numeric" placeholder="İsteğe bağlı" value="${current?.room_gift_points??''}" ${future?'disabled':''}></label><label class="field full">Etkinlik / PK notu<textarea name="event_note" rows="2" maxlength="1000" placeholder="Etkinlik veya PK ayrıntısı · isteğe bağlı" ${future?'disabled':''}>${esc(current?.event_note||'')}</textarea></label></div></div></article>
-        <article class="card task-notes-card"><h2>Gün sonu rapor notları</h2><p>Gem/kota bilgisi girme; bunlar Performans bölümünde takip ediliyor.</p><label class="field">Yeni kayıtlar<textarea name="new_signups" rows="2" maxlength="1500" placeholder="Ulaşılan, başlayan veya takip bekleyen yayıncılar" ${future?'disabled':''}>${esc(current?.new_signups||'')}</textarea></label><label class="field">Aktif yayıncılar ve destek ihtiyacı<textarea name="active_publishers" rows="2" maxlength="1500" placeholder="Görüşülen yayıncılar ve ihtiyaçları" ${future?'disabled':''}>${esc(current?.active_publishers||'')}</textarea></label><label class="field">Sesli aramalar ve sonuçları<textarea name="voice_calls" rows="2" maxlength="1500" ${future?'disabled':''}>${esc(current?.voice_calls||'')}</textarea></label><label class="field">Bonus ve çekimler<textarea name="bonus_withdrawals" rows="2" maxlength="1500" ${future?'disabled':''}>${esc(current?.bonus_withdrawals||'')}</textarea></label><label class="field">İlk çekimler<textarea name="first_withdrawals" rows="2" maxlength="1500" placeholder="25.000 geme ulaşanlar ve verilen destek" ${future?'disabled':''}>${esc(current?.first_withdrawals||'')}</textarea></label><label class="field">Grup işlemleri<textarea name="group_actions" rows="2" maxlength="1500" placeholder="Ana duyuru grubuna eklenenler vb." ${future?'disabled':''}>${esc(current?.group_actions||'')}</textarea></label><label class="field">Yönetimden destek gerekenler<textarea name="management_support" rows="2" maxlength="1500" ${future?'disabled':''}>${esc(current?.management_support||'')}</textarea></label><label class="field">Yarın takip edilecekler<textarea name="tomorrow_followups" rows="2" maxlength="1500" ${future?'disabled':''}>${esc(current?.tomorrow_followups||'')}</textarea></label><div class="form-actions"><button class="button primary" type="submit" ${future?'disabled':''}>${current?'Değişiklikleri kaydet':'Bugünkü görevleri kaydet'}</button></div>${future?'<p class="small">Gelecek tarih için kayıt yapılamaz. Bugün veya geçmiş bir günü seç.</p>':''}</article></form>`;
+      <form id="consultant-task-form" class="consultant-task-layout"><article class="card task-check-card"><div class="section-head"><div><h2>Bugünün görevleri</h2><p>${niceDate(selectedDate)} · ${SOHBI_DAY_NAMES[dateObj(selectedDate).getDay()]}</p></div><span class="pill">${tasks.length} görev</span></div><div class="task-checklist">${tasks.map(([id,label])=>`<label class="task-check-row"><input type="checkbox" name="completed_tasks" value="${id}" ${checked.has(id)?'checked':''} ${future?'disabled':''}><span>${esc(label)}</span></label>`).join('')}</div><div class="task-optional"><h3>İsteğe bağlı günlük bilgiler</h3><div class="form-grid"><label class="field">Etkinlik / PK oldu mu?<select name="event_status" ${future?'disabled':''}><option value="">Belirtmek istemiyorum / yok</option><option value="yes" ${current?.event_status==='yes'?'selected':''}>Evet, oldu</option><option value="no" ${current?.event_status==='no'?'selected':''}>Hayır, olmadı</option></select></label><label class="field">${cfg.giftLabel}<input name="room_gift_points" type="number" min="0" step="1" inputmode="numeric" placeholder="İsteğe bağlı" value="${current?.room_gift_points??''}" ${future?'disabled':''}></label><label class="field full">Etkinlik / PK notu<textarea name="event_note" rows="2" maxlength="1000" placeholder="Etkinlik veya PK ayrıntısı · isteğe bağlı" ${future?'disabled':''}>${esc(current?.event_note||'')}</textarea></label></div></div></article>
+        <article class="card task-notes-card"><h2>Gün sonu rapor notları</h2><p>${cfg.notesHint}</p><label class="field">Yeni kayıtlar<textarea name="new_signups" rows="2" maxlength="1500" placeholder="Ulaşılan, başlayan veya takip bekleyen yayıncılar" ${future?'disabled':''}>${esc(current?.new_signups||'')}</textarea></label><label class="field">Aktif yayıncılar ve destek ihtiyacı<textarea name="active_publishers" rows="2" maxlength="1500" placeholder="Görüşülen yayıncılar ve ihtiyaçları" ${future?'disabled':''}>${esc(current?.active_publishers||'')}</textarea></label><label class="field">Sesli aramalar ve sonuçları<textarea name="voice_calls" rows="2" maxlength="1500" ${future?'disabled':''}>${esc(current?.voice_calls||'')}</textarea></label><label class="field">Bonus ve çekimler<textarea name="bonus_withdrawals" rows="2" maxlength="1500" ${future?'disabled':''}>${esc(current?.bonus_withdrawals||'')}</textarea></label><label class="field">İlk çekimler<textarea name="first_withdrawals" rows="2" maxlength="1500" placeholder="${cfg.firstWithdrawalPlaceholder}" ${future?'disabled':''}>${esc(current?.first_withdrawals||'')}</textarea></label><label class="field">Grup işlemleri<textarea name="group_actions" rows="2" maxlength="1500" placeholder="Ana duyuru grubuna eklenenler vb." ${future?'disabled':''}>${esc(current?.group_actions||'')}</textarea></label><label class="field">Yönetimden destek gerekenler<textarea name="management_support" rows="2" maxlength="1500" ${future?'disabled':''}>${esc(current?.management_support||'')}</textarea></label><label class="field">Yarın takip edilecekler<textarea name="tomorrow_followups" rows="2" maxlength="1500" ${future?'disabled':''}>${esc(current?.tomorrow_followups||'')}</textarea></label><div class="form-actions"><button class="button primary" type="submit" ${future?'disabled':''}>${current?'Değişiklikleri kaydet':'Bugünkü görevleri kaydet'}</button></div>${future?'<p class="small">Gelecek tarih için kayıt yapılamaz. Bugün veya geçmiş bir günü seç.</p>':''}</article></form>`;
+    wirePlatformTabs();
     page.querySelectorAll('[data-week-shift]').forEach(b=>b.addEventListener('click',()=>{anchor=shiftDate(anchor,Number(b.dataset.weekShift));selectedDate=anchor;renderConsultantTasks();}));
     page.querySelectorAll('[data-task-date]').forEach(b=>b.addEventListener('click',()=>{selectedDate=b.dataset.taskDate;renderConsultant();}));
     document.querySelector('#consultant-task-form').addEventListener('submit',async e=>{
       e.preventDefault();if(selectedDate>today())return msg('Gelecek tarih için görev kaydedemezsin.',true);
       const form=e.currentTarget;const f=new FormData(form);const taskIds=f.getAll('completed_tasks');
       const pointsText=String(f.get('room_gift_points')||'').trim();const giftPoints=pointsText===''?null:Number(pointsText);
-      if(giftPoints!==null&&(!Number.isFinite(giftPoints)||giftPoints<0))return msg('Hediye atışı gem miktarını sıfır veya daha büyük gir.',true);
-      const payload={platform_id:sohbi.id,task_date:selectedDate,entered_by:profile.id,completed_tasks:taskIds,event_status:f.get('event_status')||null,event_note:String(f.get('event_note')||'').trim()||null,room_gift_points:giftPoints,new_signups:String(f.get('new_signups')||'').trim()||null,active_publishers:String(f.get('active_publishers')||'').trim()||null,voice_calls:String(f.get('voice_calls')||'').trim()||null,bonus_withdrawals:String(f.get('bonus_withdrawals')||'').trim()||null,first_withdrawals:String(f.get('first_withdrawals')||'').trim()||null,group_actions:String(f.get('group_actions')||'').trim()||null,management_support:String(f.get('management_support')||'').trim()||null,tomorrow_followups:String(f.get('tomorrow_followups')||'').trim()||null};
+      if(giftPoints!==null&&(!Number.isFinite(giftPoints)||giftPoints<0))return msg(`Hediye atışı ${cfg.unit} miktarını sıfır veya daha büyük gir.`,true);
+      const payload={platform_id:activePlatform.id,task_date:selectedDate,entered_by:profile.id,completed_tasks:taskIds,event_status:f.get('event_status')||null,event_note:String(f.get('event_note')||'').trim()||null,room_gift_points:giftPoints,new_signups:String(f.get('new_signups')||'').trim()||null,active_publishers:String(f.get('active_publishers')||'').trim()||null,voice_calls:String(f.get('voice_calls')||'').trim()||null,bonus_withdrawals:String(f.get('bonus_withdrawals')||'').trim()||null,first_withdrawals:String(f.get('first_withdrawals')||'').trim()||null,group_actions:String(f.get('group_actions')||'').trim()||null,management_support:String(f.get('management_support')||'').trim()||null,tomorrow_followups:String(f.get('tomorrow_followups')||'').trim()||null};
       const save=document.querySelector('#consultant-task-form button[type=submit]');save.disabled=true;save.textContent='Kaydediliyor…';
       const {error}=await db.from('consultant_daily_tasks').upsert(payload,{onConflict:'entered_by,platform_id,task_date'});
       if(error){save.disabled=false;save.textContent=current?'Değişiklikleri kaydet':'Bugünkü görevleri kaydet';return msg(error.message,true);}
