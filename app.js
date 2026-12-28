@@ -194,7 +194,12 @@ async function openPage(id) {
 function titleBlock(title, subtitle, action='') { return `<div class="page-title"><div><div class="eyebrow-small">Red Line Ajans · Özel panel</div><h1>${esc(title)}</h1><p>${esc(subtitle)}</p></div>${action}</div>`; }
 function cardMetric(label,value,foot='') { return `<article class="card"><div class="metric-label">${esc(label)}</div><div class="metric-value">${esc(value)}</div><div class="metric-foot">${esc(foot)}</div></article>`; }
 function table(headers, rows, empty='Henüz kayıt yok.') { return `<div class="table-scroll"><table><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.join(''):`<tr><td colspan="${headers.length}"><div class="empty">${esc(empty)}</div></td></tr>`}</tbody></table></div>`; }
-function roomOperationsTabs(active) { return `<div class="room-ops-tabs" role="tablist" aria-label="Oda operasyonları bölümleri"><button type="button" role="tab" aria-selected="${active==='tasks'}" class="${active==='tasks'?'active':''}" data-room-tab="tasks">Günlük görevler</button><button type="button" role="tab" aria-selected="${active==='publishers'}" class="${active==='publishers'?'active':''}" data-room-tab="publishers">Yayıncı takibi</button></div>`; }
+function hasSohbiAccess() {
+  if (profile.role === 'admin') return true;
+  const sohbi = platforms.find(p => String(p.name || '').toLocaleLowerCase('tr-TR').includes('sohbi'));
+  return !!(sohbi && assignedPlatformIds.has(sohbi.id));
+}
+function roomOperationsTabs(active) { if (!hasSohbiAccess()) return ''; return `<div class="room-ops-tabs" role="tablist" aria-label="Oda operasyonları bölümleri"><button type="button" role="tab" aria-selected="${active==='tasks'}" class="${active==='tasks'?'active':''}" data-room-tab="tasks">Günlük görevler</button><button type="button" role="tab" aria-selected="${active==='publishers'}" class="${active==='publishers'?'active':''}" data-room-tab="publishers">Yayıncı takibi</button></div>`; }
 function wireRoomOperationsTabs() { page.querySelectorAll('[data-room-tab]').forEach(button=>button.addEventListener('click',()=>{roomOperationsTab=button.dataset.roomTab;renderRoomOperations();})); }
 function platformOptions(selected='',includeAll=false) { return `<option value="">Platform seç</option>${includeAll?'<option value="all">Hepsi / Genel kayıt</option>':''}${platforms.map(p=>`<option value="${p.id}" ${p.id===selected?'selected':''}>${esc(p.name)}</option>`).join('')}`; }
 function roleUsersOptions(selected='') { return `<option value="">Kendime ata</option>${profiles.filter(p=>p.active).map(p=>`<option value="${p.id}" ${p.id===selected?'selected':''}>${esc(visibleName(p))} · ${esc(roleName(p.role))}</option>`).join('')}`; }
@@ -323,6 +328,7 @@ async function renderReports() {
 
 async function renderRoomOperations() {
   if(!['admin','consultant','room_assistant'].includes(profile.role)) return page.innerHTML=titleBlock('Oda Operasyonları','Bu bölüm için yetkin yok.')+'<div class="empty">Bu ekran yönetici, danışman ve oda asistanına açıktır.</div>';
+  if(!hasSohbiAccess()){roomOperationsTab='publishers';return renderRoomPublisherTracking();}
   if(roomOperationsTab==='tasks')return renderRoomAssistantTasks();
   return renderRoomPublisherTracking();
 }
@@ -358,7 +364,7 @@ async function renderRoomPublisherTracking() {
       const canEdit=profile.role==='admin'||(profile.role==='room_assistant'&&r.created_by===profile.id);
       const escalation=r.escalation_status==='pending'?'Baş Asistana iletildi':r.escalation_status==='resolved'?'Çözüldü':'Yok';
       const resolution=r.lead_resolution?`<small class="small">Çözüm: ${esc(r.lead_resolution)}</small>`:'';
-      return `<tr><td>${niceDate(r.follow_up_date)}</td><td>${esc(r.platforms?.name||'—')}</td><td>${esc(r.publisher_name)}<small class="small">ID: ${esc(r.publisher_id)}</small></td><td>${({streamed:'Yayın yaptı',not_streamed:'Yayın yapmadı',unknown:'Kontrol edilmedi'})[r.broadcast_status]}</td><td>${({on_track:'Kotası uygun',short:'Kota eksiği',unknown:'Kontrol edilmedi'})[r.quota_status]}</td><td>${({contacted:'Görüşüldü',unreachable:'Ulaşılamadı',pending:'Bekliyor'})[r.contact_status]}</td><td>${({none:'—',pk:'PK',event:'Etkinlik',room_activity:'Oda aktivitesi'})[r.activity_invitation]}</td><td>${r.motivation_status==='low'?'Birebir destek gerekli':'Normal'}</td><td>${esc(r.action_notes||'—')}</td><td><span class="pill ${r.escalation_status==='pending'?'review':''}">${escalation}</span>${r.issue_note?`<small class="small">${esc(r.issue_note)}</small>`:''}${resolution}${profile.role==='consultant'&&r.escalation_status==='pending'?`<button class="button" data-resolve-followup="${r.id}">Çözüm gir</button>`:''}</td><td>${esc(r.created_by_name||'—')}</td><td>${canEdit?`<button class="button" data-edit-followup="${r.id}">Düzenle</button>`:''}${profile.role==='admin'?` <button class="button" data-delete-followup="${r.id}">Sil</button>`:'—'}</td></tr>`;
+      return `<tr><td>${niceDate(r.follow_up_date)}</td><td>${esc(r.platforms?.name||'—')}</td><td>${esc(r.publisher_name)}<small class="small">ID: ${esc(r.publisher_id)}</small></td><td>${({streamed:'Yayın yaptı',not_streamed:'Yayın yapmadı',unknown:'Kontrol edilmedi'})[r.broadcast_status]}</td><td>${({on_track:'Kotası uygun',short:'Kota eksiği',unknown:'Kontrol edilmedi'})[r.quota_status]}</td><td>${({contacted:'Görüşüldü',unreachable:'Ulaşılamadı',pending:'Bekliyor'})[r.contact_status]}</td><td>${({none:'—',pk:'PK',event:'Etkinlik',room_activity:'Oda aktivitesi'})[r.activity_invitation]}</td><td>${r.motivation_status==='low'?'Birebir destek gerekli':'Normal'}</td><td>${esc(r.action_notes||'—')}</td><td><span class="pill ${r.escalation_status==='pending'?'review':''}">${escalation}</span>${r.issue_note?`<small class="small">${esc(r.issue_note)}</small>`:''}${resolution}${profile.role==='consultant'&&r.escalation_status==='pending'?`<button class="button" data-resolve-followup="${r.id}">Çözüm gir</button>`:''}</td><td>${esc(r.created_by_name||'—')}</td><td>${canEdit?`<button class="button" data-edit-followup="${r.id}">Düzenle</button>`:''}${profile.role==='admin'?` <button class="button" data-delete-followup="${r.id}">Sil</button>`:canEdit?'':'—'}</td></tr>`;
     }),'Bu filtrelerde günlük takip kaydı yok.');
     document.querySelectorAll('[data-edit-followup]').forEach(b=>b.addEventListener('click',()=>fillForm(rows.find(r=>r.id===b.dataset.editFollowup))));
     document.querySelectorAll('[data-delete-followup]').forEach(b=>b.addEventListener('click',async()=>{if(!confirm('Bu günlük takip kaydını silmek istiyor musun?'))return;const {error:deleteError}=await db.from('room_assistant_followups').delete().eq('id',b.dataset.deleteFollowup);if(deleteError)return msg(deleteError.message,true);msg('Takip kaydı silindi.');renderRoomOperations();}));
@@ -438,8 +444,7 @@ const ROOM_ASSISTANT_DAILY_TASKS_EVERY_DAY = [
 async function renderRoomAssistantTasks() {
   if(!['admin','consultant','room_assistant'].includes(profile.role)) return page.innerHTML=titleBlock('Oda Operasyonları','Bu bölüm için yetkin yok.')+'<div class="empty">Bu ekran yönetici, danışman ve oda asistanına açıktır.</div>';
   const sohbi=platforms.find(p=>String(p.name||'').toLocaleLowerCase('tr-TR').includes('sohbi'));
-  if(!sohbi)return page.innerHTML=titleBlock('Oda Operasyonları','Sohbi uygulaması bulunamadı.')+'<div class="empty">Uygulama listesinde Sohbi görünmüyor.</div>';
-  if(profile.role!=='admin'&&!assignedPlatformIds.has(sohbi.id))return page.innerHTML=titleBlock('Oda Operasyonları','Sohbi uygulamasına yetkin yok.')+'<div class="empty">Sohbi uygulaması için kullanıcı atamasını kontrol et.</div>';
+  if(!sohbi||(profile.role!=='admin'&&!assignedPlatformIds.has(sohbi.id))){roomOperationsTab='publishers';return renderRoomPublisherTracking();}
   let selectedDate=today();let anchor=weekDatesFor(selectedDate).start;let records=[];
   const dateObj=value=>new Date(`${value}T00:00:00`);
   const shiftDate=(value,days)=>{const date=dateObj(value);date.setDate(date.getDate()+days);return dateInputValue(date);};
