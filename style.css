@@ -63,3 +63,9 @@ input[type=file]{padding:9px;font-size:12px}
 
 .pk-poster-thumb{display:block;width:112px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}#pk-host-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;padding:10px;border:1px solid var(--line);border-radius:10px}.pk-poster-thumb:hover{transform:scale(1.04)}
 
+/* Scoped table wrapping for Oda Operasyonları -> Yayıncı takibi */
+#room-followups table{min-width:1020px}
+#room-followups td{white-space:normal;vertical-align:top;line-height:1.45}
+#room-followups td small.small{display:block;margin-top:3px}
+#room-followups .room-note-wrap{min-width:190px;max-width:290px;white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+#room-followups .room-row-actions{flex-wrap:nowrap}
