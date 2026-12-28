@@ -76,3 +76,10 @@ input[type=file]{padding:9px;font-size:12px}
 .pk-inline-select.is-pending{background:#2d2212;border-color:#6d5122;color:#f3cb74}
 .pk-inline-select.is-bad{background:#351818;border-color:#7d3333;color:#ff9b9b}
 .pk-inline-select:disabled{opacity:.6;cursor:wait}
+
+/* Scoped table wrapping for Performans */
+#performance-table-card table{min-width:1120px}
+#performance-table-card td{white-space:normal;vertical-align:top;line-height:1.45}
+#performance-table-card td small.small{display:block;margin-top:3px}
+#performance-table-card .perf-note-wrap{min-width:185px;max-width:270px;white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+#performance-table-card .perf-actions{flex-wrap:nowrap}
