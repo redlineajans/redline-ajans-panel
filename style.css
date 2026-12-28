@@ -69,3 +69,10 @@ input[type=file]{padding:9px;font-size:12px}
 #room-followups td small.small{display:block;margin-top:3px}
 #room-followups .room-note-wrap{min-width:190px;max-width:290px;white-space:normal;overflow-wrap:anywhere;line-height:1.45}
 #room-followups .room-row-actions{flex-wrap:nowrap}
+
+/* PK inline status selects */
+.pk-inline-select{appearance:auto;width:auto;min-width:128px;max-width:170px;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;line-height:1.2;border:1px solid var(--line);background:#1b1512;color:var(--text)}
+.pk-inline-select.is-ok{background:#123024;border-color:#2c6e52;color:#7ef0be}
+.pk-inline-select.is-pending{background:#2d2212;border-color:#6d5122;color:#f3cb74}
+.pk-inline-select.is-bad{background:#351818;border-color:#7d3333;color:#ff9b9b}
+.pk-inline-select:disabled{opacity:.6;cursor:wait}
